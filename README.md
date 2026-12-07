@@ -19,12 +19,81 @@ else if (en) count <= count + 1;   // increments, wraps 1111 -> 0000
 else count <= count;                // holds present value
 
 ## Design / RTL Program
+```
+module up_counter (
+    input  wire       clk,   // clock
+    input  wire       rst,   // asynchronous active-high reset
+    input  wire       en,    // count enable
+    output reg  [3:0] count  // 4-bit count output
+);
 
+    always @(posedge clk or posedge rst) begin
+        if (rst)
+            count <= 4'b0000;
+        else if (en)
+            count <= count + 1'b1; // increment, wraps 1111 -> 0000
+        else
+            count <= count;        // hold
+    end
+
+endmodule
+
+```
 
 
 ## Testbench Program
+```
+module tb_up_counter;
+    reg clk, rst, en;
+    wire [3:0] count;
 
+    // Instantiate the up counter
+    up_counter uut (
+        .clk(clk),
+        .rst(rst),
+        .en(en),
+        .count(count)
+    );
 
+    // ---- Clock generation: 10 time-unit period ----
+    initial clk = 0;
+    always #5 clk = ~clk;
+
+    initial begin
+        // ---- VCD dump setup ----
+        $dumpfile("up_counter.vcd");
+        $dumpvars(0, tb_up_counter); // dump all signals in this testbench hierarchy
+
+        $monitor("Time=%0t rst=%b clk=%b en=%b | count=%b (%0d)",
+                 $time, rst, clk, en, count, count);
+
+        // ---- Apply asynchronous reset ----
+        rst = 1; en = 0;
+        #7 rst = 0;
+
+        // ---- Disable counting: count should hold at 0 ----
+        @(negedge clk);
+        @(negedge clk);
+
+        // ---- Enable counting and let it run past overflow ----
+        en = 1;
+        repeat (18) @(negedge clk); // 18 clocks: 4-bit count wraps around once
+
+        // ---- Disable again and confirm the count holds ----
+        en = 0;
+        @(negedge clk);
+        @(negedge clk);
+
+        // ---- Apply reset again mid-simulation ----
+        rst = 1;
+        @(negedge clk);
+        rst = 0; en = 1;
+        repeat (3) @(negedge clk);
+
+        #20 $finish;
+    end
+endmodule
+```
 
 
 ## Operation / Truth Table
@@ -89,8 +158,11 @@ The design was compiled and simulated using Synopsys VCS, and the functionality 
 
 ## Output
 
+<img width="805" height="212" alt="Screenshot 2026-12-07 162529" src="https://github.com/user-attachments/assets/0e34b588-6de9-448f-bd06-1559ede5f699" />
 
+ROSHINII MADHUBALA S
 
+26007010
 ## Viva-Voce Questions
 
 ●	What is the difference between a synchronous counter and a ripple (asynchronous) counter?
